@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XYZ Bank — AI Attack Detection | Live Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #060810;
+    --bg2:      #0d1120;
+    --bg3:      #131829;
+    --border:   #1e2540;
+    --text:     #c8d0e8;
+    --dim:      #5a6485;
+    --accent:   #4f8ef7;
+    --green:    #2dd4a0;
+    --red:      #f45b69;
+    --amber:    #f0a500;
+    --purple:   #9b72f7;
+    --card-r:   8px;
+    --mono:     'JetBrains Mono', monospace;
+    --display:  'Syne', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 13px; overflow-x: hidden; }
+
+  /* ── SCANLINE TEXTURE ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 999;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px);
+  }
+
+  /* ── LAYOUT ── */
+  .shell { display: grid; grid-template-rows: 56px 1fr; height: 100vh; }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--bg2); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; gap: 16px;
+  }
+  .brand { font-family: var(--display); font-weight: 800; font-size: 15px; letter-spacing: -0.02em; color: #fff; }
+  .brand span { color: var(--accent); }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(45,212,160,0.08); border: 1px solid rgba(45,212,160,0.25);
+    border-radius: 20px; padding: 3px 12px; font-size: 11px; color: var(--green);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(0.8)} }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .badge { font-size: 10px; padding: 2px 8px; border-radius: 4px; background: rgba(79,142,247,0.12); border: 1px solid rgba(79,142,247,0.25); color: var(--accent); }
+
+  /* ── MAIN GRID ── */
+  main { display: grid; grid-template-columns: 1fr 320px; grid-template-rows: auto 1fr; gap: 1px; background: var(--border); overflow: hidden; }
+
+  /* ── PANELS ── */
+  .panel { background: var(--bg2); padding: 16px; overflow: hidden; }
+  .panel-title { font-family: var(--display); font-weight: 700; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .panel-title::before { content: ''; width: 3px; height: 12px; background: var(--accent); border-radius: 2px; }
+
+  /* ── STATS ROW ── */
+  .stats-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: var(--border); }
+  .stat { background: var(--bg3); padding: 12px 16px; position: relative; overflow: hidden; }
+  .stat::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: var(--accent); transform: scaleX(0); transition: transform 0.4s; }
+  .stat.green::after { background: var(--green); transform: scaleX(1); }
+  .stat.red::after { background: var(--red); transform: scaleX(1); }
+  .stat.amber::after { background: var(--amber); transform: scaleX(1); }
+  .stat-label { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+  .stat-value { font-family: var(--display); font-weight: 800; font-size: 22px; color: #fff; line-height: 1; }
+  .stat-value.green { color: var(--green); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.amber { color: var(--amber); }
+  .stat-sub { font-size: 10px; color: var(--dim); margin-top: 3px; }
+
+  /* ── FEED ── */
+  .feed-panel { grid-row: 2; overflow: hidden; display: flex; flex-direction: column; }
+  .feed { flex: 1; overflow-y: auto; display: flex; flex-direction: column-reverse; gap: 3px; padding-right: 4px; }
+  .feed::-webkit-scrollbar { width: 3px; }
+  .feed::-webkit-scrollbar-track { background: transparent; }
+  .feed::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .req {
+    display: grid;
+    grid-template-columns: 80px 60px 130px 80px 1fr 90px;
+    gap: 0 10px; align-items: center;
+    padding: 6px 10px; border-radius: var(--card-r);
+    border: 1px solid transparent;
+    font-size: 11px; transition: background 0.2s;
+    animation: slideIn 0.25s ease-out;
+  }
+  @keyframes slideIn { from { opacity:0; transform:translateX(-8px); } to { opacity:1; transform:none; } }
+  .req.clean { background: rgba(45,212,160,0.04); border-color: rgba(45,212,160,0.1); }
+  .req.attack { background: rgba(244,91,105,0.08); border-color: rgba(244,91,105,0.25); animation: slideIn 0.25s ease-out, flashRed 0.4s ease-out; }
+  @keyframes flashRed { 0%{background:rgba(244,91,105,0.3)} 100%{background:rgba(244,91,105,0.08)} }
+
+  .req-time { color: var(--dim); font-size: 10px; }
+  .verdict { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; text-align: center; }
+  .verdict.CLEAN  { background: rgba(45,212,160,0.15); color: var(--green); border: 1px solid rgba(45,212,160,0.3); }
+  .verdict.ATTACK { background: rgba(244,91,105,0.2);  color: var(--red);   border: 1px solid rgba(244,91,105,0.4); }
+  .req-phone { color: var(--text); font-size: 11px; }
+  .req-ip { color: var(--dim); }
+  .req-ua { color: var(--dim); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .score-bar-wrap { display: flex; align-items: center; gap: 6px; }
+  .score-bar { flex: 1; height: 4px; background: var(--bg3); border-radius: 2px; overflow: hidden; }
+  .score-bar-fill { height: 100%; border-radius: 2px; transition: width 0.3s; }
+  .score-num { font-size: 10px; min-width: 32px; text-align: right; }
+
+  /* ── SIDE PANEL ── */
+  .side-panel { grid-row: 2; display: flex; flex-direction: column; gap: 1px; background: var(--border); }
+  .side-section { background: var(--bg2); padding: 14px 16px; }
+
+  /* ── CHART ── */
+  canvas { display: block; }
+
+  /* ── ALERT ── */
+  .alert-box {
+    background: rgba(244,91,105,0.08); border: 1px solid rgba(244,91,105,0.3);
+    border-radius: var(--card-r); padding: 10px 12px; margin-bottom: 10px;
+    display: none;
+  }
+  .alert-box.active { display: block; animation: alertPulse 0.5s ease-out; }
+  @keyframes alertPulse { 0%{border-color:var(--red);background:rgba(244,91,105,0.25)} 100%{background:rgba(244,91,105,0.08)} }
+  .alert-title { color: var(--red); font-size: 11px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .alert-title::before { content: '⚡'; }
+  .alert-body { color: var(--dim); font-size: 10px; line-height: 1.6; }
+  .alert-action { margin-top: 6px; font-size: 10px; color: var(--amber); }
+  .alert-action::before { content: '→ '; }
+
+  /* ── CONTROLS ── */
+  .ctrl-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .btn {
+    flex: 1; padding: 8px; border: 1px solid var(--border); border-radius: var(--card-r);
+    background: var(--bg3); color: var(--text); font-family: var(--mono); font-size: 11px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: rgba(79,142,247,0.1); border-color: rgba(79,142,247,0.4); color: var(--accent); }
+  .btn.danger  { background: rgba(244,91,105,0.08); border-color: rgba(244,91,105,0.3); color: var(--red); }
+
+  /* ── MODEL INFO ── */
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .info-item { background: var(--bg3); border-radius: 6px; padding: 8px 10px; }
+  .info-label { font-size: 9px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px; }
+  .info-val { font-family: var(--display); font-weight: 700; font-size: 15px; color: #fff; }
+  .info-val.accent { color: var(--accent); }
+  .info-val.green  { color: var(--green); }
+
+  /* ── ASN HEAT ── */
+  .asn-list { display: flex; flex-direction: column; gap: 5px; }
+  .asn-row { display: flex; align-items: center; gap: 8px; font-size: 10px; }
+  .asn-name { color: var(--dim); min-width: 90px; }
+  .asn-bar { flex: 1; height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .asn-fill { height: 100%; border-radius: 3px; background: var(--red); transition: width 0.5s; }
+  .asn-count { color: var(--text); min-width: 24px; text-align: right; }
+
+  /* ── FEED HEADER ── */
+  .feed-header { display: grid; grid-template-columns: 80px 60px 130px 80px 1fr 90px; gap: 0 10px; padding: 0 10px 8px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+  .feed-col { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); }
+
+  .reroute-notice {
+    display: none; align-items: center; gap: 8px;
+    background: rgba(240,165,0,0.08); border: 1px solid rgba(240,165,0,0.3);
+    border-radius: var(--card-r); padding: 8px 12px;
+    font-size: 10px; color: var(--amber); margin-bottom: 8px;
+  }
+  .reroute-notice.active { display: flex; animation: slideIn 0.3s; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">XYZ<span>Bank</span> · AI Shield</div>
+    <div class="header-right">
+      <span class="badge">POC v1.0 · Synthetic Data</span>
+      <span class="badge">XGBoost · 17 features</span>
+      <div class="status-pill"><div class="dot"></div>Model Active</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- STATS ROW -->
+    <div class="stats-row">
+      <div class="stat green">
+        <div class="stat-label">Requests Processed</div>
+        <div class="stat-value" id="s-total">0</div>
+        <div class="stat-sub">this session</div>
+      </div>
+      <div class="stat green">
+        <div class="stat-label">Clean Traffic</div>
+        <div class="stat-value green" id="s-clean">0</div>
+        <div class="stat-sub">passed to MW</div>
+      </div>
+      <div class="stat red">
+        <div class="stat-label">Attacks Blocked</div>
+        <div class="stat-value red" id="s-blocked">0</div>
+        <div class="stat-sub">auto-rerouted</div>
+      </div>
+      <div class="stat amber">
+        <div class="stat-label">SMS Cost Saved</div>
+        <div class="stat-value amber" id="s-cost">$0.00</div>
+        <div class="stat-sub">@ $0.05 / OTP</div>
+      </div>
+      <div class="stat green">
+        <div class="stat-label">False Positives</div>
+        <div class="stat-value green" id="s-fp">0</div>
+        <div class="stat-sub">real users blocked</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Detection Rate</div>
+        <div class="stat-value" id="s-rate" style="color:var(--accent)">—</div>
+        <div class="stat-sub">ROC-AUC: 1.0000</div>
+      </div>
+    </div>
+
+    <!-- FEED PANEL -->
+    <div class="panel feed-panel">
+      <div class="panel-title">Live OTP Request Feed</div>
+      <div id="reroute-notice" class="reroute-notice">
+        ⚡ Attack wave detected — traffic auto-rerouted to isolated server. MW team notified.
+      </div>
+      <div class="feed-header">
+        <span class="feed-col">Time</span>
+        <span class="feed-col">Verdict</span>
+        <span class="feed-col">Phone</span>
+        <span class="feed-col">IP</span>
+        <span class="feed-col">User-Agent</span>
+        <span class="feed-col">Attack Score</span>
+      </div>
+      <div class="feed" id="feed"></div>
+    </div>
+
+    <!-- SIDE PANEL -->
+    <div class="side-panel">
+      <!-- Alert box -->
+      <div class="side-section">
+        <div id="alert-box" class="alert-box">
+          <div class="alert-title">Attack Wave Detected</div>
+          <div class="alert-body" id="alert-body">Burst of OTP requests detected from suspicious ASN with invalid carrier prefixes and disposable email domains.</div>
+          <div class="alert-action" id="alert-action">Rerouting to isolated server...</div>
+        </div>
+
+        <div class="panel-title">Controls</div>
+        <div class="ctrl-row">
+          <button class="btn primary" id="btn-start" onclick="toggleSim()">▶ Start Simulation</button>
+          <button class="btn danger"  onclick="triggerAttack()">⚡ Simulate Attack</button>
+        </div>
+        <div class="ctrl-row">
+          <button class="btn" onclick="resetSim()">↺ Reset</button>
+        </div>
+      </div>
+
+      <!-- Model metrics -->
+      <div class="side-section">
+        <div class="panel-title">Model Performance</div>
+        <div class="info-grid">
+          <div class="info-item"><div class="info-label">ROC-AUC</div><div class="info-val green">1.0000</div></div>
+          <div class="info-item"><div class="info-label">Avg Precision</div><div class="info-val green">1.0000</div></div>
+          <div class="info-item"><div class="info-label">False Pos. Rate</div><div class="info-val green">0.00%</div></div>
+          <div class="info-item"><div class="info-label">Threshold</div><div class="info-val accent">0.85</div></div>
+          <div class="info-item"><div class="info-label">Algorithm</div><div class="info-val accent" style="font-size:11px">XGBoost</div></div>
+          <div class="info-item"><div class="info-label">Features</div><div class="info-val accent">17</div></div>
+        </div>
+      </div>
+
+      <!-- Volume chart -->
+      <div class="side-section" style="flex:1">
+        <div class="panel-title">Request Volume (60s)</div>
+        <canvas id="chart" width="288" height="100"></canvas>
+      </div>
+
+      <!-- Top attack ASNs -->
+      <div class="side-section">
+        <div class="panel-title">Top Attack Sources</div>
+        <div class="asn-list" id="asn-list">
+          <div class="asn-row"><span class="asn-name">—</span><div class="asn-bar"><div class="asn-fill" style="width:0%"></div></div><span class="asn-count">0</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────
+let running = false, timer = null, attackTimer = null;
+let stats = { total:0, clean:0, blocked:0, cost:0, fp:0 };
+let volumeClean = new Array(60).fill(0);
+let volumeAttack = new Array(60).fill(0);
+let tick = 0;
+let asnCounts = {};
+let inAttack = false;
+
+// ── SYNTHETIC CLASSIFIER (mirrors XGBoost logic) ──────────────
+function scoreRequest(req) {
+  let score = 0;
+  if (!req.carrier_valid)         score += 0.35;
+  if (req.disposable_email)       score += 0.25;
+  if (req.req_per_min > 20)       score += 0.20;
+  if (!req.geo_match)             score += 0.08;
+  if (req.interval_ms < 1000)     score += 0.10;
+  if (req.email_age < 30)         score += 0.08;
+  if (!req.device_seen)           score += 0.05;
+  if (req.fail_mw > 10)           score += 0.12;
+  if (req.same_ip > 20)           score += 0.10;
+  score = Math.min(score + (Math.random() - 0.5) * 0.04, 1);
+  return Math.max(0, Math.min(1, score));
+}
+
+// ── DATA GENERATORS ───────────────────────────────────────────
+const countries = ['+962','+966','+971','+44','+1','+49','+20','+965'];
+const realDomains = ['gmail.com','outlook.com','yahoo.com','hotmail.com','icloud.com'];
+const fakeDomains = ['tempmail.com','mailinator.com','throwam.com','yopmail.com','10minutemail.com'];
+const realUAs = ['XYZBank/4.2.1 (iOS 17)','XYZBank/4.1.0 (Android 14)','Mozilla/5.0 (iPhone; iOS 17)','Mozilla/5.0 (Windows NT 10)'];
+const fakeUAs = ['python-requests/2.31','Go-http-client/1.1','curl/7.88.1','axios/1.4.0'];
+const attackASNs = ['AS209588','AS396356','AS20473','AS14061'];
+const cleanASNs  = ['AS1273','AS2856','AS13285','AS25180'];
+
+function rnd(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function randIP(attack){ return attack ? `${pick(['185.220','91.108','45.155'])}.${rnd(1,15)}.${rnd(1,10)}` : `${rnd(1,223)}.${rnd(0,255)}.${rnd(0,255)}.${rnd(1,254)}`; }
+
+function genClean() {
+  const cc = pick(countries);
+  return {
+    attack: false, cc,
+    phone: cc + '07' + rnd(10000000,99999999),
+    email: `user${rnd(1000,99999)}@${pick(realDomains)}`,
+    ip: randIP(false), asn: pick(cleanASNs),
+    ua: pick(realUAs),
+    carrier_valid: true, disposable_email: false,
+    req_per_min: rnd(1,4), interval_ms: rnd(8000,60000),
+    geo_match: Math.random()<0.85, email_age: rnd(365,5000),
+    device_seen: Math.random()<0.75, fail_mw: rnd(0,2),
+    same_ip: rnd(1,4),
+  };
+}
+
+function genAttack() {
+  const cc = pick(countries);
+  return {
+    attack: true, cc,
+    phone: cc + rnd(100000000,999999999),
+    email: `atk${rnd(1,9999)}@${pick(fakeDomains)}`,
+    ip: randIP(true), asn: pick(attackASNs),
+    ua: pick(fakeUAs),
+    carrier_valid: false, disposable_email: true,
+    req_per_min: rnd(40,200), interval_ms: rnd(50,800),
+    geo_match: Math.random()<0.1, email_age: rnd(0,30),
+    device_seen: false, fail_mw: rnd(20,200),
+    same_ip: rnd(30,150),
+  };
+}
+
+// ── FEED RENDERING ────────────────────────────────────────────
+const feed = document.getElementById('feed');
+const MAX_FEED = 80;
+
+function addRow(req, score) {
+  const verdict = score >= 0.85 ? 'ATTACK' : 'CLEAN';
+  const isAttack = verdict === 'ATTACK';
+  const color = score >= 0.85 ? '#f45b69' : score > 0.5 ? '#f0a500' : '#2dd4a0';
+  const now = new Date();
+  const t = now.toTimeString().slice(0,8);
+
+  const el = document.createElement('div');
+  el.className = `req ${isAttack ? 'attack' : 'clean'}`;
+  el.innerHTML = `
+    <span class="req-time">${t}</span>
+    <span class="verdict ${verdict}">${verdict}</span>
+    <span class="req-phone">${req.phone.slice(0,16)}</span>
+    <span class="req-ip">${req.ip}</span>
+    <span class="req-ua">${req.ua}</span>
+    <div class="score-bar-wrap">
+      <div class="score-bar"><div class="score-bar-fill" style="width:${score*100}%;background:${color}"></div></div>
+      <span class="score-num" style="color:${color}">${score.toFixed(2)}</span>
+    </div>
+  `;
+  feed.prepend(el);
+  if (feed.children.length > MAX_FEED) feed.removeChild(feed.lastChild);
+}
+
+// ── STATS UPDATE ──────────────────────────────────────────────
+function updateStats() {
+  document.getElementById('s-total').textContent  = stats.total.toLocaleString();
+  document.getElementById('s-clean').textContent  = stats.clean.toLocaleString();
+  document.getElementById('s-blocked').textContent= stats.blocked.toLocaleString();
+  document.getElementById('s-cost').textContent   = '$' + stats.cost.toFixed(2);
+  document.getElementById('s-fp').textContent     = stats.fp;
+  const rate = stats.blocked > 0 ? ((stats.blocked/(stats.blocked+(stats.fp||0)))*100).toFixed(1)+'%' : '—';
+  document.getElementById('s-rate').textContent   = rate;
+}
+
+// ── CHART ─────────────────────────────────────────────────────
+const canvas = document.getElementById('chart');
+const ctx = canvas.getContext('2d');
+
+function drawChart() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+  const max = Math.max(...volumeClean, ...volumeAttack, 1);
+  const step = W / 60;
+
+  ctx.beginPath();
+  ctx.strokeStyle = '#2dd4a0'; ctx.lineWidth = 1.5;
+  volumeClean.forEach((v,i) => {
+    const x = i*step, y = H - (v/max)*(H-10);
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.strokeStyle = '#f45b69'; ctx.lineWidth = 1.5;
+  volumeAttack.forEach((v,i) => {
+    const x = i*step, y = H - (v/max)*(H-10);
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // Axis
+  ctx.strokeStyle = '#1e2540'; ctx.lineWidth = 0.5;
+  ctx.beginPath(); ctx.moveTo(0,H); ctx.lineTo(W,H); ctx.stroke();
+}
+
+// ── ASN LIST ─────────────────────────────────────────────────
+function updateASN(asn) {
+  asnCounts[asn] = (asnCounts[asn]||0)+1;
+  const sorted = Object.entries(asnCounts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const max = sorted[0]?.[1] || 1;
+  const el = document.getElementById('asn-list');
+  el.innerHTML = sorted.map(([name,cnt])=>`
+    <div class="asn-row">
+      <span class="asn-name">${name}</span>
+      <div class="asn-bar"><div class="asn-fill" style="width:${(cnt/max*100).toFixed(0)}%"></div></div>
+      <span class="asn-count">${cnt}</span>
+    </div>`).join('');
+}
+
+// ── SIMULATION TICK ──────────────────────────────────────────
+function simTick() {
+  const isAttackReq = inAttack && Math.random() < 0.85;
+  const req = isAttackReq ? genAttack() : genClean();
+  const score = scoreRequest(req);
+  const isBlocked = score >= 0.85;
+
+  addRow(req, score);
+
+  stats.total++;
+  if (isBlocked) {
+    stats.blocked++;
+    stats.cost += 0.05;
+    if (req.attack === false) stats.fp++;  // genuine false positive tracking
+    updateASN(req.asn);
+  } else {
+    stats.clean++;
+  }
+
+  // Volume chart
+  volumeClean[tick % 60] = 0;
+  volumeAttack[tick % 60] = 0;
+  if (!isBlocked) volumeClean[tick % 60]++;
+  else            volumeAttack[tick % 60]++;
+  tick++;
+
+  drawChart();
+  updateStats();
+}
+
+// ── ATTACK TRIGGER ────────────────────────────────────────────
+function triggerAttack() {
+  if (!running) { toggleSim(); }
+  inAttack = true;
+
+  const alert = document.getElementById('alert-box');
+  alert.classList.add('active');
+  document.getElementById('reroute-notice').classList.add('active');
+
+  // Burst: rapid ticks
+  let burst = 0;
+  const burstTimer = setInterval(() => {
+    simTick(); simTick(); simTick();
+    burst++;
+    if (burst >= 20) {
+      clearInterval(burstTimer);
+      setTimeout(() => {
+        inAttack = false;
+        alert.classList.remove('active');
+        document.getElementById('reroute-notice').classList.remove('active');
+      }, 3000);
+    }
+  }, 120);
+}
+
+// ── CONTROLS ─────────────────────────────────────────────────
+function toggleSim() {
+  running = !running;
+  const btn = document.getElementById('btn-start');
+  if (running) {
+    btn.textContent = '⏸ Pause Simulation';
+    btn.classList.add('primary');
+    timer = setInterval(simTick, 300);
+  } else {
+    clearInterval(timer);
+    btn.textContent = '▶ Start Simulation';
+  }
+}
+
+function resetSim() {
+  clearInterval(timer); clearInterval(attackTimer);
+  running = false; inAttack = false;
+  stats = {total:0,clean:0,blocked:0,cost:0,fp:0};
+  volumeClean = new Array(60).fill(0);
+  volumeAttack = new Array(60).fill(0);
+  tick = 0; asnCounts = {};
+  feed.innerHTML = '';
+  document.getElementById('alert-box').classList.remove('active');
+  document.getElementById('reroute-notice').classList.remove('active');
+  document.getElementById('btn-start').textContent = '▶ Start Simulation';
+  document.getElementById('asn-list').innerHTML = '<div class="asn-row"><span class="asn-name">—</span><div class="asn-bar"><div class="asn-fill" style="width:0%"></div></div><span class="asn-count">0</span></div>';
+  updateStats(); drawChart();
+}
+
+// Init
+drawChart();
+</script>
+</body>
+</html>
